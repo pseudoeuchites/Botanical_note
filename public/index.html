@@ -644,29 +644,7 @@ button, .btn-primary, .btn-secondary, .btn-ghost, .tab-btn { touch-action: manip
 
 
   
-<!-- FORCE_CENTER_START -->
-<style>
-  .welcome-modal {
-    position: fixed !important;
-    inset: 0 !important;
-    width: 100vw !important;
-    height: 100dvh !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    padding: 16px !important;
-    box-sizing: border-box !important;
-    background: rgba(0, 0, 0, 0.55) !important;
-    z-index: 99999 !important;
-  }
-  .welcome-modal[style*="display: none"],
-  .welcome-modal[style*="display:none"],
-  .welcome-modal.hidden {
-    display: none !important;
-  }
-  
-</style>
-<!-- FORCE_CENTER_END -->
+
 
   </head>
 <body>
@@ -2340,5 +2318,92 @@ button, .btn-primary, .btn-secondary, .btn-ghost, .tab-btn { touch-action: manip
   setTimeout(forceHideIntro, 3500);
 })();
 </script>
+
+<!-- ROOT_MODAL_FIX_START -->
+<style>
+  #rootWelcomeModalOverlay {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    z-index: 9999 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 16px !important;
+    box-sizing: border-box !important;
+    background: rgba(15, 23, 20, 0.58) !important;
+  }
+  #rootWelcomeModalOverlay[style*="display: none"],
+  #rootWelcomeModalOverlay[style*="display:none"],
+  #rootWelcomeModalOverlay.hidden {
+    display: none !important;
+  }
+  #rootWelcomeModalOverlay > div {
+    position: relative !important;
+    inset: auto !important;
+    margin: 0 auto !important;
+    width: 100% !important;
+    max-width: 380px !important;
+    max-height: 85dvh !important;
+    overflow-y: auto !important;
+    transform: none !important;
+  }
+</style>
+<script>
+  (function () {
+    function relocateModalToBodyRoot() {
+      var headings = document.querySelectorAll("h1, h2, h3, h4, p, div, span");
+      var targetTextEl = null;
+      for (var i = 0; i < headings.length; i++) {
+        if (headings[i].textContent && headings[i].textContent.trim() === "이름을 알려주세요") {
+          targetTextEl = headings[i];
+          break;
+        }
+      }
+      if (!targetTextEl) return;
+
+      // 모달 카드와 그 바깥 오버레이 컨테이너 탐색
+      var card = targetTextEl.parentElement;
+      while (card && card.parentElement && card.parentElement !== document.body) {
+        var style = window.getComputedStyle(card.parentElement);
+        if (style.position === "fixed" || style.position === "absolute" || card.parentElement.id.toLowerCase().includes("modal") || card.parentElement.className.toLowerCase().includes("modal")) {
+          var overlay = card.parentElement;
+          // <body> 최상위 루트로 직접 이동 (부모 transform/overflow 영향 완전 차단)
+          if (overlay.parentElement !== document.body) {
+            document.body.appendChild(overlay);
+          }
+          overlay.id = overlay.id || "rootWelcomeModalOverlay";
+          overlay.setAttribute("data-root-modal", "true");
+          overlay.style.cssText = [
+            "position: fixed !important",
+            "inset: 0 !important",
+            "width: 100vw !important",
+            "height: 100dvh !important",
+            "z-index: 9999 !important",
+            "display: " + (style.display === "none" ? "none" : "flex") + " !important",
+            "align-items: center !important",
+            "justify-content: center !important",
+            "padding: 16px !important",
+            "box-sizing: border-box !important",
+            "background: rgba(15, 23, 20, 0.58) !important"
+          ].join(";");
+
+          card.style.cssText += "; position: relative !important; inset: auto !important; margin: 0 auto !important; max-height: 85dvh !important; overflow-y: auto !important; transform: none !important;";
+          break;
+        }
+        card = card.parentElement;
+      }
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", relocateModalToBodyRoot);
+    } else {
+      relocateModalToBodyRoot();
+    }
+  })();
+</script>
+<!-- ROOT_MODAL_FIX_END -->
+
 </body>
 </html>

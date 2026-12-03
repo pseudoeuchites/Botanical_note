@@ -36,7 +36,7 @@
       box-shadow: 0 0 40px rgba(30, 36, 51, 0.12);
     }
     .splash-screen {
-      position: fixed; inset: 0; max-width: 480px; margin: 0 auto;
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0; max-width: 480px; margin: 0 auto;
       background: linear-gradient(170deg, #f8f5ec 0%, #e9efe9 100%);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       z-index: 900;
@@ -103,7 +103,7 @@
     .info-card h3 { margin: 0 0 6px; font-size: 15px; color: var(--green-deep); }
     .info-card p { margin: 0; font-size: 13.5px; color: var(--text-sub); }
     .loading-overlay {
-      position: fixed; inset: 0; max-width: 480px; margin: 0 auto;
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0; max-width: 480px; margin: 0 auto;
       background: rgba(245, 246, 251, 0.96); backdrop-filter: blur(8px);
       z-index: 800; display: none; flex-direction: column;
       align-items: center; justify-content: flex-start; gap: 16px; padding: 120px 24px 24px;
@@ -170,7 +170,7 @@
     .setting-sub { font-size: 12.5px; color: var(--text-sub); margin-top: 2px; }
     .switch { position: relative; display: inline-block; width: 48px; height: 28px; flex-shrink: 0; }
     .switch input { opacity: 0; width: 0; height: 0; }
-    .slider { position: absolute; cursor: pointer; inset: 0; background-color: #c8c3b6; transition: 0.25s; border-radius: 28px; }
+    .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #c8c3b6; transition: 0.25s; border-radius: 28px; }
     .slider:before {
       position: absolute; content: ""; height: 22px; width: 22px; left: 3px; bottom: 3px;
       background-color: white; transition: 0.25s; border-radius: 50%; box-shadow: 0 1px 4px rgba(0,0,0,0.2);
@@ -192,7 +192,7 @@
     }
     .tab-btn.active { color: var(--green-deep); }
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(24, 30, 46, 0.45);
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(24, 30, 46, 0.45);
       z-index: 950; display: none; align-items: center; justify-content: center; padding: 20px;
     }
     .modal-backdrop.active { display: flex; }
@@ -225,7 +225,10 @@
   }
   #installGuideOverlay {
     position: fixed;
-    inset: 0;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
     z-index: 950;
     background: rgba(29, 34, 66, 0.48);
     display: none;
@@ -334,7 +337,10 @@
 <style id="intro-splash-style">
   #introSplash {
     position: fixed;
-    inset: 0;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
     z-index: 9999;
     background: #6E7FE6;
     color: #FFFFFF;
@@ -666,7 +672,10 @@
 <style id="sheet-drawer-style">
   #bottomSheetOverlay {
     position: fixed;
-    inset: 0;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
     z-index: 800;
     background: rgba(29, 34, 66, 0);
     display: flex;
@@ -2517,33 +2526,119 @@ button, .btn-primary, .btn-secondary, .btn-ghost, .tab-btn { touch-action: manip
       }
     }
 
+    /* 이름 입력 모달 ----------------------------------------------------
+     * 안드로이드 크롬에서 모달/배경이 화면 전체를 덮지 못하고
+     * 페이지 아래쪽에만 붙어 잘리던 문제 수정.
+     *  - inset 축약 속성 대신 top/left/right/bottom 롱핸드를 사용한다.
+     *  - 높이는 100vh/100dvh 대신 100%로 잡고, 화면이 실제로 덮이지 않으면
+     *    visualViewport 기준 픽셀 값으로 다시 붙인다(fitNameModal).
+     *  - 카드가 화면보다 길어지면 배경이 스크롤되도록 flex + overflow 구조로 바꿨다.
+     */
+    const NAME_MODAL_ID = "welcomeNameModal";
+    const NAME_MODAL_STYLE_ID = "welcomeNameModalStyle";
+    const NAME_MODAL_Z = 2147483000;
+
+    function ensureNameModalStyle() {
+      if (document.getElementById(NAME_MODAL_STYLE_ID)) return;
+      const style = document.createElement("style");
+      style.id = NAME_MODAL_STYLE_ID;
+      style.textContent = [
+        "#welcomeNameModal{",
+        "position:fixed !important;top:0 !important;left:0 !important;right:0 !important;bottom:0 !important;",
+        "width:100% !important;height:100% !important;max-width:none !important;max-height:none !important;",
+        "margin:0 !important;padding:0 !important;border:0 !important;box-sizing:border-box !important;",
+        "z-index:" + NAME_MODAL_Z + " !important;background:rgba(24,30,46,0.5) !important;",
+        "display:block !important;overflow-x:hidden !important;overflow-y:auto !important;",
+        "-webkit-overflow-scrolling:touch;overscroll-behavior:contain;",
+        "transform:none !important;filter:none !important;will-change:auto !important;}",
+        "#welcomeNameModal .bn-name-scroll{",
+        "min-height:100% !important;width:100% !important;box-sizing:border-box !important;",
+        "display:flex !important;align-items:center !important;justify-content:center !important;",
+        "padding:calc(20px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px)) !important;}",
+        "#welcomeNameModal .bn-name-card{",
+        "width:100% !important;max-width:340px !important;background:#FFFFFF !important;",
+        "border-radius:20px !important;padding:22px 20px !important;box-sizing:border-box !important;",
+        "box-shadow:0 14px 36px rgba(24,30,46,0.22) !important;}",
+        "@media (max-height:520px){#welcomeNameModal .bn-name-scroll{align-items:flex-start !important;}}"
+      ].join("");
+      (document.head || document.documentElement).appendChild(style);
+    }
+
+    function nameModalViewport() {
+      const vv = window.visualViewport;
+      return {
+        w: Math.round((vv && vv.width) || window.innerWidth || document.documentElement.clientWidth || 0),
+        h: Math.round((vv && vv.height) || window.innerHeight || document.documentElement.clientHeight || 0)
+      };
+    }
+
+    function fitNameModal(el) {
+      if (!el || !el.parentNode) return;
+      const vp = nameModalViewport();
+      const r = el.getBoundingClientRect();
+      const coversViewport = Math.abs(r.top) <= 1 && Math.abs(r.left) <= 1 &&
+        r.width >= vp.w - 1 && r.height >= vp.h - 1;
+      if (coversViewport) return;
+      // 어떤 이유로든 화면을 덮지 못하면 html 루트로 옮기고 픽셀 값으로 고정한다.
+      if (el.parentNode !== document.documentElement) document.documentElement.appendChild(el);
+      el.style.setProperty("position", "fixed", "important");
+      el.style.setProperty("top", "0", "important");
+      el.style.setProperty("left", "0", "important");
+      el.style.setProperty("right", "auto", "important");
+      el.style.setProperty("bottom", "auto", "important");
+      el.style.setProperty("width", vp.w + "px", "important");
+      el.style.setProperty("height", vp.h + "px", "important");
+      el.style.setProperty("margin", "0", "important");
+    }
+
     function openNameModal() {
-      if (document.getElementById("welcomeNameModal")) return;
-      const backdrop = document.createElement("div");
-      backdrop.id = "welcomeNameModal";
-      backdrop.style.cssText =
-        "position:fixed;inset:0;z-index:1300;background:rgba(24,30,46,0.5);" +
-        "display:flex;align-items:center;justify-content:center;padding:20px;";
-      backdrop.innerHTML =
-        "<div style=\"width:100%;max-width:340px;background:#FFFFFF;border-radius:20px;" +
-        "padding:22px 20px;box-shadow:0 14px 36px rgba(24,30,46,0.22);\">" +
-          "<div style=\"font-size:17px;font-weight:700;color:#1f2a24;margin-bottom:6px;\">이름을 알려주세요</div>" +
-          "<div style=\"font-size:13.5px;color:#5c6b62;line-height:1.5;margin-bottom:14px;\">입력한 이름으로 나만의 잎사귀 노트를 꾸며드릴게요.</div>" +
-          "<input type=\"text\" id=\"welcomeNameInput\" maxlength=\"24\" placeholder=\"이름 입력 (선택)\" " +
-          "style=\"width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #d9dfd6;" +
-          "border-radius:12px;font-size:14px;margin-bottom:14px;color:#1f2a24;background:#f6f3ea;\" />" +
-          "<button type=\"button\" id=\"welcomeNameConfirmBtn\" style=\"width:100%;padding:11px 16px;" +
-          "border:none;border-radius:12px;background:#6E7FE6;color:#FFFFFF;font-size:14px;font-weight:700;cursor:pointer;\">확인</button>" +
+      if (document.getElementById(NAME_MODAL_ID)) return;
+      ensureNameModalStyle();
+      const overlay = document.createElement("div");
+      overlay.id = NAME_MODAL_ID;
+      overlay.setAttribute("role", "dialog");
+      overlay.setAttribute("aria-modal", "true");
+      overlay.setAttribute("aria-labelledby", "welcomeNameTitle");
+      overlay.innerHTML =
+        "<div class=\"bn-name-scroll\">" +
+          "<div class=\"bn-name-card\">" +
+            "<div id=\"welcomeNameTitle\" style=\"font-size:17px;font-weight:700;color:#1f2a24;margin-bottom:6px;\">이름을 알려주세요</div>" +
+            "<div style=\"font-size:13.5px;color:#5c6b62;line-height:1.5;margin-bottom:14px;\">입력한 이름으로 나만의 잎사귀 노트를 꾸며드릴게요.</div>" +
+            "<input type=\"text\" id=\"welcomeNameInput\" maxlength=\"24\" placeholder=\"이름 입력 (선택)\" " +
+            "style=\"width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #d9dfd6;" +
+            "border-radius:12px;font-size:14px;margin-bottom:14px;color:#1f2a24;background:#f6f3ea;\" />" +
+            "<button type=\"button\" id=\"welcomeNameConfirmBtn\" style=\"width:100%;padding:11px 16px;" +
+            "border:none;border-radius:12px;background:#6E7FE6;color:#FFFFFF;font-size:14px;font-weight:700;cursor:pointer;\">확인</button>" +
+          "</div>" +
         "</div>";
-      document.body.appendChild(backdrop);
+      document.body.appendChild(overlay);
+      fitNameModal(overlay);
 
       const input = document.getElementById("welcomeNameInput");
       const confirmBtn = document.getElementById("welcomeNameConfirmBtn");
-      setTimeout(() => input && input.focus(), 50);
+
+      const refit = () => fitNameModal(overlay);
+      window.addEventListener("resize", refit);
+      window.addEventListener("orientationchange", refit);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", refit);
+        window.visualViewport.addEventListener("scroll", refit);
+      }
+      [60, 300, 900, 1600].forEach((ms) => setTimeout(refit, ms));
+
+      const cleanup = () => {
+        window.removeEventListener("resize", refit);
+        window.removeEventListener("orientationchange", refit);
+        if (window.visualViewport) {
+          window.visualViewport.removeEventListener("resize", refit);
+          window.visualViewport.removeEventListener("scroll", refit);
+        }
+        overlay.remove();
+      };
 
       const submit = () => {
         writeUserName(input ? input.value : "");
-        backdrop.remove();
+        cleanup();
       };
       confirmBtn.addEventListener("click", submit);
       input.addEventListener("keydown", (ev) => {
@@ -2552,12 +2647,36 @@ button, .btn-primary, .btn-secondary, .btn-ghost, .tab-btn { touch-action: manip
           submit();
         }
       });
+
+      // 안드로이드는 자동 포커스가 키보드를 띄워 화면을 밀어내므로 터치 기기에서는 하지 않는다.
+      const isTouch = ("ontouchstart" in window) || (navigator.maxTouchPoints || 0) > 0;
+      if (!isTouch) {
+        setTimeout(() => {
+          try { input.focus({ preventScroll: true }); } catch (e) { try { input.focus(); } catch (_) {} }
+        }, 60);
+      }
+    }
+
+    // 인트로 스플래시가 사라진 뒤에 띄운다(스플래시가 덮고 있으면 모달이 가려진다).
+    function whenIntroHidden(run) {
+      const started = Date.now();
+      const tick = () => {
+        const splash = document.getElementById("introSplash");
+        const hidden = !splash || splash.style.display === "none" ||
+          (splash.classList.contains("hidden") && splash.style.opacity === "0");
+        if (hidden || Date.now() - started > 6000) {
+          run();
+          return;
+        }
+        setTimeout(tick, 150);
+      };
+      tick();
     }
 
     window.addEventListener("load", () => {
       const cur = readSettings();
       if (!cur.namePromptShown && !cur.userName) {
-        setTimeout(openNameModal, 2600);
+        setTimeout(() => whenIntroHidden(openNameModal), 2600);
       }
     });
 

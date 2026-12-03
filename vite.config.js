@@ -1,28 +1,42 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
+import identifyHandler from './api/identify.js'
 
+// 로컬 개발(npm run dev)에서도 배포 환경과 똑같이 api/identify.js 를 그대로 실행한다.
+// (Gemini → OpenRouter 무료 모델 대체까지 동일하게 동작)
 function localIdentifyApiPlugin() {
-  let apiKey = ''
+  const ENV_KEYS = ['GEMINI_API_KEY', 'OPENROUTER_API_KEY', 'OPENROUTER_MODELS']
+
   return {
     name: 'local-identify-api',
     configResolved(config) {
       const env = loadEnv(config.mode, config.root, '')
-      apiKey = env.GEMINI_API_KEY || process.env.GEMINI_API_KEY || ''
+      for (const key of ENV_KEYS) {
+        const value = env[key] || process.env[key]
+        if (value) process.env[key] = value
+      }
     },
     configureServer(server) {
       server.middlewares.use('/api/identify', async (req, res) => {
-        if (req.method !== 'POST') {
-          res.statusCode = 405
-          res.setHeader('Content-Type', 'application/json')
-          res.end(JSON.stringify({ error: 'Method not allowed' }))
-          return
-        }
-
-        if (!apiKey) {
-          res.statusCode = 500
-          res.setHeader('Content-Type', 'application/json')
-          res.end(JSON.stringify({ error: '.env.local에 GEMINI_API_KEY가 설정되지 않았습니다.' }))
-          return
+        // Vercel 서버리스 함수의 res(status/json/send)를 흉내 낸다.
+        const serverlessRes = {
+          status(code) {
+            res.statusCode = code
+            return serverlessRes
+          },
+          setHeader(name, value) {
+            res.setHeader(name, value)
+            return serverlessRes
+          },
+          json(payload) {
+            res.setHeader('Content-Type', 'application/json; charset=utf-8')
+            res.end(JSON.stringify(payload))
+            return serverlessRes
+          },
+          send(text) {
+            res.end(typeof text === 'string' ? text : String(text))
+            return serverlessRes
+          }
         }
 
         let rawBody = ''
@@ -31,28 +45,18 @@ function localIdentifyApiPlugin() {
         })
 
         req.on('end', async () => {
+          let body = rawBody
           try {
-            const parsedBody = JSON.parse(rawBody || '{}')
-            const model = parsedBody.model || 'gemini-3.8-flash'
-            const payload = parsedBody.payload
-            const requestBody = typeof payload === 'string' ? payload : JSON.stringify(payload)
+            body = JSON.parse(rawBody || '{}')
+          } catch {
+            // 문자열 그대로 넘기면 handler 가 400 으로 응답한다.
+          }
 
-            const response = await fetch(
-              `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-              {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: requestBody
-              }
-            )
-
-            const data = await response.json()
-            res.statusCode = response.status
-            res.setHeader('Content-Type', 'application/json')
-            res.end(JSON.stringify(data))
+          try {
+            await identifyHandler({ method: req.method, body }, serverlessRes)
           } catch (error) {
             res.statusCode = 500
-            res.setHeader('Content-Type', 'application/json')
+            res.setHeader('Content-Type', 'application/json; charset=utf-8')
             res.end(JSON.stringify({ error: error.message }))
           }
         })

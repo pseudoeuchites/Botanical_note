@@ -22,8 +22,8 @@ const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 const GEMINI_TIMEOUT_MS = 6000;
 // OpenRouter 모델 한 번 시도에 주는 최대 시간
 const OPENROUTER_TIMEOUT_MS = 10000;
-// 브라우저가 모델당 25초에 요청을 끊으므로, 그 안에서 끝나야 한다.
-// Gemini 6초 + OpenRouter 대체 모델 최대 16초 = 22초 (남는 3초는 콜드 스타트·네트워크 여유분)
+// 브라우저는 모델당 40초까지 기다린다(5G 업로드 시간 포함). 서버는 그보다 먼저 끝내되,
+// Gemini 6초 + OpenRouter 대체 모델 최대 16초 = 22초로 묶어 응답을 빨리 돌려준다.
 const TOTAL_BUDGET_MS = 22000;
 
 /**

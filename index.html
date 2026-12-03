@@ -1192,7 +1192,8 @@ button, .btn-primary, .btn-secondary, .btn-ghost, .tab-btn { touch-action: manip
             img.onerror = () => reject(new Error("이미지 디코딩 실패"));
             img.onload = () => {
               try {
-                const maxSide = 1280;
+                // 5G 업로드 시간과 서버 판정 시간을 아끼기 위해 긴 변을 1024px 로 줄인다.
+                const maxSide = 1024;
                 let w = img.naturalWidth || img.width;
                 let h = img.naturalHeight || img.height;
                 if (w > maxSide || h > maxSide) {
@@ -1204,7 +1205,7 @@ button, .btn-primary, .btn-secondary, .btn-ghost, .tab-btn { touch-action: manip
                 canvas.height = h;
                 const ctx = canvas.getContext("2d");
                 ctx.drawImage(img, 0, 0, w, h);
-                const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+                const dataUrl = canvas.toDataURL("image/jpeg", 0.8);
                 const base64 = dataUrl.split(",")[1] || "";
                 resolve({ dataUrl, base64, mimeType: "image/jpeg" });
               } catch (err) {
@@ -1252,7 +1253,8 @@ button, .btn-primary, .btn-secondary, .btn-ghost, .tab-btn { touch-action: manip
             loadingText.textContent = "식물 특징을 살펴보는 중... (" + model + ")";
           }
           const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 25000);
+          // 서버 예산 22초 + 5G 업로드 시간까지 기다리도록 40초로 잡는다.
+          const timeoutId = setTimeout(() => controller.abort(), 40000);
           try {
             const response = await fetch("/api/identify", {
               signal: controller.signal,
@@ -1280,7 +1282,7 @@ button, .btn-primary, .btn-secondary, .btn-ghost, .tab-btn { touch-action: manip
           } catch (err) {
             clearTimeout(timeoutId);
             if (err && err.name === "AbortError") {
-              lastError = new Error("응답 시간 초과 (25초 · " + model + ") - 서버가 혼잡합니다.");
+              lastError = new Error("응답 시간 초과 (40초 · " + model + ") - 서버가 혼잡합니다.");
             } else {
               lastError = new Error(err && err.message ? err.message : "네트워크 연결 오류");
             }

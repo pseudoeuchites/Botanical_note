@@ -2811,5 +2811,14 @@ button, .btn-primary, .btn-secondary, .btn-ghost, .tab-btn { touch-action: manip
   }
 })();
 </script>
+<script id="service-worker-register-script">
+  // === 서비스 워커 등록 (PWA 설치 배너 · 안드로이드 크롬 83 대응) ===
+  // 캐시 없는 최소 워커(/sw.js)라서 등록만 하면 되고, 실패해도 앱 동작에는 영향이 없다.
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("/sw.js").catch(function () {});
+    });
+  }
+</script>
 </body>
 </html>

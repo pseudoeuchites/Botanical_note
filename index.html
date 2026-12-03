@@ -1255,6 +1255,9 @@ button, .btn-primary, .btn-secondary, .btn-ghost, .tab-btn { touch-action: manip
           const controller = new AbortController();
           // 서버 예산 22초 + 5G 업로드 시간까지 기다리도록 40초로 잡는다.
           const timeoutId = setTimeout(() => controller.abort(), 40000);
+          // 404(모델명 없음)만 다음 모델로 넘어가고, 429/5xx/타임아웃은 서버가 이미 OpenRouter 대체를
+          // 시도했으므로 브라우저가 재시도하지 않는다 (무료 한도 절약).
+          let tryNextModel = false;
           try {
             const response = await fetch("/api/identify", {
               signal: controller.signal,
@@ -1279,6 +1282,8 @@ button, .btn-primary, .btn-secondary, .btn-ghost, .tab-btn { touch-action: manip
 
             const errText = await response.text();
             lastError = new Error("서버 응답 오류 (" + response.status + " · " + model + "): " + errText.slice(0, 140));
+            // 모델 이름이 사라진 404 만 다음 모델을 시도한다. 그 밖의 4xx·5xx 는 그대로 알리고 끝낸다.
+            tryNextModel = response.status === 404;
           } catch (err) {
             clearTimeout(timeoutId);
             if (err && err.name === "AbortError") {
@@ -1286,7 +1291,10 @@ button, .btn-primary, .btn-secondary, .btn-ghost, .tab-btn { touch-action: manip
             } else {
               lastError = new Error(err && err.message ? err.message : "네트워크 연결 오류");
             }
+            // 타임아웃·네트워크 오류도 같은 사진을 다시 올리는 낭비라 재시도하지 않는다.
+            tryNextModel = false;
           }
+          if (!tryNextModel) throw lastError;
         }
         throw lastError || new Error("식물 판정 서버에 연결할 수 없습니다.");
       }

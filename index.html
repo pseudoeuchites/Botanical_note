@@ -2687,12 +2687,15 @@ button, .btn-primary, .btn-secondary, .btn-ghost, .tab-btn { touch-action: manip
 
       // 오버레이 기하(top/height)는 키보드에 맞춰 움직이지 않는다. 아래 여백만 맞춘다.
       const onViewportChange = () => syncNameModalKeyboard(overlay);
-      const onOrientationChange = () => {
+      // 창 크기·회전은 '화면을 덮고 있는가'까지 다시 본다(픽셀로 고정된 경우 대비).
+      // 기준은 레이아웃 뷰포트라 키보드 애니메이션 중에는 값이 바뀌지 않는다.
+      const onWindowResize = () => {
         ensureNameModalGeometry(overlay);
         syncNameModalKeyboard(overlay);
       };
+      const onOrientationChange = onWindowResize;
       const vv = window.visualViewport;
-      window.addEventListener("resize", onViewportChange);
+      window.addEventListener("resize", onWindowResize);
       window.addEventListener("orientationchange", onOrientationChange);
       if (vv && typeof vv.addEventListener === "function") {
         vv.addEventListener("resize", onViewportChange);
@@ -2707,7 +2710,7 @@ button, .btn-primary, .btn-secondary, .btn-ghost, .tab-btn { touch-action: manip
       setTimeout(() => ensureNameModalGeometry(overlay), 320);
 
       const cleanup = () => {
-        window.removeEventListener("resize", onViewportChange);
+        window.removeEventListener("resize", onWindowResize);
         window.removeEventListener("orientationchange", onOrientationChange);
         if (vv && typeof vv.removeEventListener === "function") {
           vv.removeEventListener("resize", onViewportChange);

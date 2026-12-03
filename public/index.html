@@ -641,12 +641,12 @@ button, .btn-primary, .btn-secondary, .btn-ghost, .tab-btn { touch-action: manip
   <link rel="icon" type="image/png" sizes="180x180" href="/apple-touch-icon.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 
-<!-- MODAL_CENTER_FIX_START -->
+
+
+  
+<!-- FORCE_CENTER_START -->
 <style>
-  #welcomeModal,
-  .modal-overlay,
-  [id*="welcome" i][style*="fixed"],
-  [class*="modal" i][style*="fixed"] {
+  .welcome-modal {
     position: fixed !important;
     inset: 0 !important;
     width: 100vw !important;
@@ -656,28 +656,17 @@ button, .btn-primary, .btn-secondary, .btn-ghost, .tab-btn { touch-action: manip
     justify-content: center !important;
     padding: 16px !important;
     box-sizing: border-box !important;
-    z-index: 10000 !important;
-    background: rgba(15, 23, 20, 0.58) !important;
+    background: rgba(0, 0, 0, 0.55) !important;
+    z-index: 99999 !important;
   }
-  #welcomeModal > div,
-  .modal-overlay > div,
-  [id*="welcome" i][style*="fixed"] > div,
-  [class*="modal" i][style*="fixed"] > div {
-    margin: 0 auto !important;
-    max-height: calc(100dvh - 32px) !important;
-    overflow-y: auto !important;
-    position: relative !important;
-    top: auto !important;
-    bottom: auto !important;
-    transform: none !important;
-  }
-  #welcomeModal[style*="display: none"],
-  #welcomeModal[style*="display:none"],
-  .hidden {
+  .welcome-modal[style*="display: none"],
+  .welcome-modal[style*="display:none"],
+  .welcome-modal.hidden {
     display: none !important;
   }
+  
 </style>
-<!-- MODAL_CENTER_FIX_END -->
+<!-- FORCE_CENTER_END -->
 
   </head>
 <body>

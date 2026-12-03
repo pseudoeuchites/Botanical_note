@@ -63,4 +63,11 @@ function localIdentifyApiPlugin() {
 
 export default defineConfig({
   plugins: [react(), localIdentifyApiPlugin()],
+  build: {
+    // 구형 안드로이드 크롬(Chrome 83, API 30 에뮬레이터)까지 고려한다.
+    // CSS 압축기가 top/left/right/bottom 을 `inset:0` 축약 속성으로 합치면
+    // Chrome 87 미만에서는 position:fixed 오버레이가 화면을 덮지 못한다.
+    cssTarget: ['chrome83', 'safari14', 'firefox78', 'edge88'],
+    target: ['chrome83', 'safari14', 'firefox78', 'edge88'],
+  },
 })

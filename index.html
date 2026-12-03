@@ -2558,12 +2558,25 @@ button, .btn-primary, .btn-secondary, .btn-ghost, .tab-btn { touch-action: manip
     }
 
     /* 이름 입력 모달 ----------------------------------------------------
-     * 안드로이드 크롬에서 모달/배경이 화면 전체를 덮지 못하고
-     * 페이지 아래쪽에만 붙어 잘리던 문제 수정.
-     *  - inset 축약 속성 대신 top/left/right/bottom 롱핸드를 사용한다.
-     *  - 높이는 100vh/100dvh 대신 100%로 잡고, 화면이 실제로 덮이지 않으면
-     *    visualViewport 기준 픽셀 값으로 다시 붙인다(fitNameModal).
-     *  - 카드가 화면보다 길어지면 배경이 스크롤되도록 flex + overflow 구조로 바꿨다.
+     * iOS 사파리에서 입력창을 한 번 누르면 모달이 깜빡이며 흔들리고,
+     * 이름을 입력하는 동안 창이 위로 튀어 올라 이름이 가려지던 문제 수정.
+     *
+     * 원인
+     *  1) 입력창 글자가 14px 이라 iOS 사파리가 포커스할 때 화면을 자동 확대했다.
+     *     확대된 visualViewport 가 고정 오버레이를 밀어 올려 카드가 화면 밖으로 나갔다.
+     *  2) visualViewport 의 resize/scroll 이벤트마다 fitNameModal 이
+     *     "화면을 덮었는가"를 visualViewport 기준으로 다시 쟀는데, 키보드가 올라오면
+     *     visualViewport.height 가 줄어 언제나 '못 덮었다'로 판정됐다.
+     *     그래서 노드를 html 로 옮기고 높이를 키보드 높이로 바꾸는 일이 반복됐고,
+     *     재부착 → 입력창 포커스/키보드 해제 → 또 resize → 다시 붙이기 … 로
+     *     모달이 꺼졌다 켜지며 흔들렸다.
+     *
+     * 수정
+     *  - 오버레이는 한 번 붙이면 그대로 둔다. 프레임마다 DOM 이나 기하를 만지지 않는다.
+     *  - 카드가 길어져도 위가 잘리지 않도록 flex-start + 카드 margin:auto 로 바꾼다
+     *    (여유가 있으면 가운데, 모자라면 위에서부터 쌓인다).
+     *  - 키보드가 가린 높이만큼 아래 여백(--bn-name-kb)만 늘려 카드가 늘 보이게 한다.
+     *  - 입력창 글자를 16px 로 올려 iOS 자동 확대를 막는다.
      */
     const NAME_MODAL_ID = "welcomeNameModal";
     const NAME_MODAL_STYLE_ID = "welcomeNameModalStyle";
@@ -2580,46 +2593,67 @@ button, .btn-primary, .btn-secondary, .btn-ghost, .tab-btn { touch-action: manip
         "margin:0 !important;padding:0 !important;border:0 !important;box-sizing:border-box !important;",
         "z-index:" + NAME_MODAL_Z + " !important;background:rgba(24,30,46,0.5) !important;",
         "display:block !important;overflow-x:hidden !important;overflow-y:auto !important;",
-        "-webkit-overflow-scrolling:touch;overscroll-behavior:contain;",
-        "transform:none !important;filter:none !important;will-change:auto !important;}",
+        "overscroll-behavior:contain;",
+        "transform:none !important;filter:none !important;will-change:auto !important;",
+        "--bn-name-kb:0px;}",
         "#welcomeNameModal .bn-name-scroll{",
         "min-height:100% !important;width:100% !important;box-sizing:border-box !important;",
-        "display:flex !important;align-items:center !important;justify-content:center !important;",
-        "padding:calc(20px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px)) !important;}",
+        "display:flex !important;flex-direction:column !important;",
+        "align-items:center !important;justify-content:flex-start !important;",
+        "padding:calc(24px + env(safe-area-inset-top,0px)) 20px calc(24px + env(safe-area-inset-bottom,0px) + var(--bn-name-kb,0px)) !important;}",
         "#welcomeNameModal .bn-name-card{",
+        "flex:0 0 auto !important;margin:auto !important;",
         "width:100% !important;max-width:340px !important;background:#FFFFFF !important;",
         "border-radius:20px !important;padding:22px 20px !important;box-sizing:border-box !important;",
         "box-shadow:0 14px 36px rgba(24,30,46,0.22) !important;}",
-        "@media (max-height:520px){#welcomeNameModal .bn-name-scroll{align-items:flex-start !important;}}"
+        "#welcomeNameModal #welcomeNameInput{font-size:16px !important;}",
+        "#welcomeNameModal #welcomeNameConfirmBtn{touch-action:manipulation;}"
       ].join("");
       (document.head || document.documentElement).appendChild(style);
     }
 
-    function nameModalViewport() {
-      const vv = window.visualViewport;
+    function nameLayoutViewport() {
       return {
-        w: Math.round((vv && vv.width) || window.innerWidth || document.documentElement.clientWidth || 0),
-        h: Math.round((vv && vv.height) || window.innerHeight || document.documentElement.clientHeight || 0)
+        w: Math.round(window.innerWidth || document.documentElement.clientWidth || 0),
+        h: Math.round(window.innerHeight || document.documentElement.clientHeight || 0)
       };
     }
 
-    function fitNameModal(el) {
-      if (!el || !el.parentNode) return;
-      const vp = nameModalViewport();
+    /* 오버레이가 화면을 덮는지 '레이아웃 뷰포트' 기준으로만 확인한다.
+     * visualViewport 는 일부러 쓰지 않는다 (키보드가 올라오면 높이가 줄어 오판한다).
+     * 붙인 직후·화면 회전 때 한두 번만 부르고, 반복 호출하지 않는다. */
+    function ensureNameModalGeometry(el) {
+      if (!el || !el.isConnected) return;
+      const vp = nameLayoutViewport();
       const r = el.getBoundingClientRect();
-      const coversViewport = Math.abs(r.top) <= 1 && Math.abs(r.left) <= 1 &&
-        r.width >= vp.w - 1 && r.height >= vp.h - 1;
-      if (coversViewport) return;
-      // 어떤 이유로든 화면을 덮지 못하면 html 루트로 옮기고 픽셀 값으로 고정한다.
-      if (el.parentNode !== document.documentElement) document.documentElement.appendChild(el);
+      if (Math.abs(r.top) <= 1 && Math.abs(r.left) <= 1 &&
+        r.width >= vp.w - 1 && r.height >= vp.h - 1) return;
       el.style.setProperty("position", "fixed", "important");
       el.style.setProperty("top", "0", "important");
       el.style.setProperty("left", "0", "important");
-      el.style.setProperty("right", "auto", "important");
-      el.style.setProperty("bottom", "auto", "important");
+      el.style.setProperty("right", "0", "important");
+      el.style.setProperty("bottom", "0", "important");
       el.style.setProperty("width", vp.w + "px", "important");
       el.style.setProperty("height", vp.h + "px", "important");
       el.style.setProperty("margin", "0", "important");
+    }
+
+    /* 키보드가 가린 높이만큼만 아래 여백을 늘린다. top/height/노드 위치는 건드리지 않는다.
+     * 같은 값이면 아무것도 하지 않아 리플로우를 만들지 않는다. */
+    function syncNameModalKeyboard(el) {
+      if (!el || !el.isConnected) return;
+      const vv = window.visualViewport;
+      let kb = 0;
+      if (vv) {
+        const layoutH = window.innerHeight || document.documentElement.clientHeight || 0;
+        kb = Math.round(layoutH - ((vv.offsetTop || 0) + vv.height));
+      }
+      if (kb < 80) kb = 0;      // 주소창이 접히는 정도의 작은 변화는 무시한다.
+      if (kb > 520) kb = 520;   // 안전 상한
+      const next = kb + "px";
+      if (el.__bnKb === next) return;
+      el.__bnKb = next;
+      el.style.setProperty("--bn-name-kb", next);
     }
 
     function openNameModal() {
@@ -2636,33 +2670,52 @@ button, .btn-primary, .btn-secondary, .btn-ghost, .tab-btn { touch-action: manip
             "<div id=\"welcomeNameTitle\" style=\"font-size:17px;font-weight:700;color:#1f2a24;margin-bottom:6px;\">이름을 알려주세요</div>" +
             "<div style=\"font-size:13.5px;color:#5c6b62;line-height:1.5;margin-bottom:14px;\">입력한 이름으로 나만의 잎사귀 노트를 꾸며드릴게요.</div>" +
             "<input type=\"text\" id=\"welcomeNameInput\" maxlength=\"24\" placeholder=\"이름 입력 (선택)\" " +
+            "autocomplete=\"off\" autocorrect=\"off\" autocapitalize=\"none\" spellcheck=\"false\" enterkeyhint=\"done\" " +
             "style=\"width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #d9dfd6;" +
-            "border-radius:12px;font-size:14px;margin-bottom:14px;color:#1f2a24;background:#f6f3ea;\" />" +
+            "border-radius:12px;font-size:16px;margin-bottom:14px;color:#1f2a24;background:#f6f3ea;" +
+            "-webkit-appearance:none;appearance:none;\" />" +
             "<button type=\"button\" id=\"welcomeNameConfirmBtn\" style=\"width:100%;padding:11px 16px;" +
-            "border:none;border-radius:12px;background:#6E7FE6;color:#FFFFFF;font-size:14px;font-weight:700;cursor:pointer;\">확인</button>" +
+            "border:none;border-radius:12px;background:#6E7FE6;color:#FFFFFF;font-size:15px;font-weight:700;cursor:pointer;\">확인</button>" +
           "</div>" +
         "</div>";
       document.body.appendChild(overlay);
-      fitNameModal(overlay);
+      ensureNameModalGeometry(overlay);
+      syncNameModalKeyboard(overlay);
 
       const input = document.getElementById("welcomeNameInput");
       const confirmBtn = document.getElementById("welcomeNameConfirmBtn");
 
-      const refit = () => fitNameModal(overlay);
-      window.addEventListener("resize", refit);
-      window.addEventListener("orientationchange", refit);
-      if (window.visualViewport) {
-        window.visualViewport.addEventListener("resize", refit);
-        window.visualViewport.addEventListener("scroll", refit);
+      // 오버레이 기하(top/height)는 키보드에 맞춰 움직이지 않는다. 아래 여백만 맞춘다.
+      const onViewportChange = () => syncNameModalKeyboard(overlay);
+      const onOrientationChange = () => {
+        ensureNameModalGeometry(overlay);
+        syncNameModalKeyboard(overlay);
+      };
+      const vv = window.visualViewport;
+      window.addEventListener("resize", onViewportChange);
+      window.addEventListener("orientationchange", onOrientationChange);
+      if (vv && typeof vv.addEventListener === "function") {
+        vv.addEventListener("resize", onViewportChange);
+        vv.addEventListener("scroll", onViewportChange);
       }
-      [60, 300, 900, 1600].forEach((ms) => setTimeout(refit, ms));
+      if (input) {
+        input.addEventListener("focus", onViewportChange);
+        input.addEventListener("blur", onViewportChange);
+      }
+      // 첫 등장 직후 레이아웃이 자리 잡은 다음 한 번만 확인한다(반복 금지).
+      requestAnimationFrame(() => ensureNameModalGeometry(overlay));
+      setTimeout(() => ensureNameModalGeometry(overlay), 320);
 
       const cleanup = () => {
-        window.removeEventListener("resize", refit);
-        window.removeEventListener("orientationchange", refit);
-        if (window.visualViewport) {
-          window.visualViewport.removeEventListener("resize", refit);
-          window.visualViewport.removeEventListener("scroll", refit);
+        window.removeEventListener("resize", onViewportChange);
+        window.removeEventListener("orientationchange", onOrientationChange);
+        if (vv && typeof vv.removeEventListener === "function") {
+          vv.removeEventListener("resize", onViewportChange);
+          vv.removeEventListener("scroll", onViewportChange);
+        }
+        if (input) {
+          input.removeEventListener("focus", onViewportChange);
+          input.removeEventListener("blur", onViewportChange);
         }
         overlay.remove();
       };
@@ -2671,17 +2724,19 @@ button, .btn-primary, .btn-secondary, .btn-ghost, .tab-btn { touch-action: manip
         writeUserName(input ? input.value : "");
         cleanup();
       };
-      confirmBtn.addEventListener("click", submit);
-      input.addEventListener("keydown", (ev) => {
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          submit();
-        }
-      });
+      if (confirmBtn) confirmBtn.addEventListener("click", submit);
+      if (input) {
+        input.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter") {
+            ev.preventDefault();
+            submit();
+          }
+        });
+      }
 
       // 안드로이드는 자동 포커스가 키보드를 띄워 화면을 밀어내므로 터치 기기에서는 하지 않는다.
       const isTouch = ("ontouchstart" in window) || (navigator.maxTouchPoints || 0) > 0;
-      if (!isTouch) {
+      if (!isTouch && input) {
         setTimeout(() => {
           try { input.focus({ preventScroll: true }); } catch (e) { try { input.focus(); } catch (_) {} }
         }, 60);

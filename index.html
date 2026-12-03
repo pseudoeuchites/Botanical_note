@@ -148,12 +148,17 @@
       gap: 8px; font-size: 13.5px; color: var(--danger); font-weight: 600;
     }
     .btn-danger { background: var(--danger); color: #fff; border: none; border-radius: 10px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; }
-    .diary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    /* 잎사귀 노트: 사진을 한 줄에 3개씩. minmax(0, 1fr) 로 360px 폭에서도 칸이 넘치지 않게 한다. */
+    .diary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
     .diary-thumb {
-      aspect-ratio: 1 / 1; border-radius: 10px; overflow: hidden; position: relative;
+      /* aspect-ratio 는 Chrome 88+ 전용이라 padding-top 으로 정사각형을 잡는다.
+         (구형 안드로이드 크롬 83 에서도 썸네일이 납작해지거나 사라지지 않는다) */
+      position: relative; display: block; width: 100%; height: 0; padding-top: 100%;
+      border-radius: 12px; overflow: hidden;
       background: var(--bg-soft); border: 1px solid var(--border-soft); cursor: pointer;
     }
-    .diary-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .diary-thumb img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+    .diary-thumb:active { opacity: 0.92; }
     .diary-check { position: absolute; top: 5px; right: 5px; width: 20px; height: 20px; accent-color: var(--danger); cursor: pointer; }
     .empty-state {
       text-align: center; padding: 48px 20px; color: var(--text-sub);

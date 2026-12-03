@@ -19,11 +19,12 @@ const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models
 const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 
 // Gemini 한 번 시도에 주는 시간
-const GEMINI_TIMEOUT_MS = 6500;
+const GEMINI_TIMEOUT_MS = 6000;
 // OpenRouter 모델 한 번 시도에 주는 최대 시간
-const OPENROUTER_TIMEOUT_MS = 9000;
-// 브라우저가 모델당 15초에 요청을 끊으므로, 그 안에서 끝나야 한다.
-const TOTAL_BUDGET_MS = 13500;
+const OPENROUTER_TIMEOUT_MS = 10000;
+// 브라우저가 모델당 25초에 요청을 끊으므로, 그 안에서 끝나야 한다.
+// Gemini 6초 + OpenRouter 대체 모델 최대 16초 = 22초 (남는 3초는 콜드 스타트·네트워크 여유분)
+const TOTAL_BUDGET_MS = 22000;
 
 /**
  * Gemini가 막혔을 때 순서대로 시도할 OpenRouter 무료 비전 모델.

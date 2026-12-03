@@ -1247,7 +1247,7 @@ button, .btn-primary, .btn-secondary, .btn-ghost, .tab-btn { touch-action: manip
             loadingText.textContent = "식물 특징을 살펴보는 중... (" + model + ")";
           }
           const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 15000);
+          const timeoutId = setTimeout(() => controller.abort(), 25000);
           try {
             const response = await fetch("/api/identify", {
               signal: controller.signal,
@@ -1275,7 +1275,7 @@ button, .btn-primary, .btn-secondary, .btn-ghost, .tab-btn { touch-action: manip
           } catch (err) {
             clearTimeout(timeoutId);
             if (err && err.name === "AbortError") {
-              lastError = new Error("응답 시간 초과 (15초 · " + model + ") - 서버가 혼잡합니다.");
+              lastError = new Error("응답 시간 초과 (25초 · " + model + ") - 서버가 혼잡합니다.");
             } else {
               lastError = new Error(err && err.message ? err.message : "네트워크 연결 오류");
             }
